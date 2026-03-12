@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoZayaan — Flight Email Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy:   #00026E;
+  --yellow: #FDCC02;
+  --cyan:   #3CC7F8;
+  --navy-light: #0a0e8a;
+  --navy-dark:  #00014a;
+  --navy-mid:   #000560;
+  --yellow-dim: rgba(253,204,2,0.12);
+  --cyan-dim:   rgba(60,199,248,0.1);
+  --white: #ffffff;
+  --text-dim: rgba(255,255,255,0.6);
+  --text-faint: rgba(255,255,255,0.35);
+  --border: rgba(255,255,255,0.1);
+  --border-bright: rgba(60,199,248,0.3);
+  --radius: 14px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--navy-dark); color:var(--white); font-family:'Inter',sans-serif; min-height:100vh; display:flex; flex-direction:column; }
+
+header { background:var(--navy); border-bottom:2px solid var(--yellow); padding:0 40px; height:64px; display:flex; align-items:center; gap:14px; position:sticky; top:0; z-index:100; }
+.logo-plane { width:36px; height:36px; background:var(--yellow); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+.logo-text { font-size:1.25rem; font-weight:700; letter-spacing:-0.02em; color:var(--white); }
+.logo-text span { color:var(--white); }
+.header-sep { margin-left:18px; height:28px; width:1px; background:var(--border); }
+.header-sub { font-size:0.8rem; color:var(--cyan); font-weight:500; letter-spacing:0.04em; }
+.ai-badge { margin-left:auto; background:var(--yellow-dim); border:1px solid rgba(253,204,2,0.4); color:var(--yellow); font-size:0.68rem; font-weight:700; padding:4px 12px; border-radius:20px; letter-spacing:0.1em; text-transform:uppercase; }
+
+.hint-bar { background:var(--cyan-dim); border-bottom:1px solid var(--border-bright); padding:9px 40px; display:flex; align-items:center; gap:8px; font-size:0.78rem; color:var(--cyan); flex-wrap:wrap; }
+.hint-bar .key { background:rgba(60,199,248,0.15); border:1px solid rgba(60,199,248,0.3); border-radius:4px; padding:1px 7px; font-family:monospace; font-size:0.78rem; color:var(--white); }
+
+main { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:28px; max-width:1380px; width:100%; margin:0 auto; padding:32px 40px; }
+
+.panel { background:var(--navy); border:1px solid var(--border); border-radius:var(--radius); display:flex; flex-direction:column; overflow:hidden; }
+.panel-header { background:var(--navy-mid); border-bottom:1px solid var(--border); padding:14px 22px; display:flex; align-items:center; gap:10px; }
+.panel-header .stripe { width:3px; height:18px; background:var(--yellow); border-radius:2px; }
+.panel-header h2 { font-size:0.78rem; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-dim); }
+.count-badge { margin-left:auto; background:var(--yellow-dim); border:1px solid rgba(253,204,2,0.3); color:var(--yellow); font-size:0.68rem; font-weight:700; padding:2px 9px; border-radius:10px; letter-spacing:0.05em; }
+.panel-body { padding:22px; flex:1; display:flex; flex-direction:column; gap:14px; }
+
+/* 4 slots */
+.slots-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.slot { border:2px dashed rgba(60,199,248,0.25); border-radius:10px; min-height:130px; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; transition:all 0.2s; position:relative; overflow:hidden; gap:6px; padding:10px; text-align:center; }
+.slot:hover,.slot.dragover { border-color:var(--cyan); background:var(--cyan-dim); }
+.slot.has-image { border-style:solid; border-color:rgba(253,204,2,0.5); background:rgba(253,204,2,0.04); cursor:default; }
+.slot .slot-num { position:absolute; top:7px; left:9px; font-size:0.65rem; font-weight:700; color:var(--cyan); letter-spacing:0.06em; text-transform:uppercase; }
+.slot.has-image .slot-num { color:var(--yellow); }
+.slot-icon { font-size:1.6rem; opacity:0.4; }
+.slot.has-image .slot-icon { display:none; }
+.slot-label { font-size:0.72rem; color:var(--text-faint); line-height:1.4; }
+.slot-label strong { color:var(--cyan); }
+.slot.has-image .slot-label { display:none; }
+.slot-thumb { display:none; width:100%; height:100px; object-fit:contain; border-radius:6px; }
+.slot.has-image .slot-thumb { display:block; }
+.slot-remove { display:none; position:absolute; top:6px; right:6px; width:20px; height:20px; background:rgba(0,0,0,0.7); border:1px solid rgba(255,255,255,0.2); border-radius:50%; cursor:pointer; font-size:10px; color:#fff; align-items:center; justify-content:center; line-height:1; transition:background 0.15s; }
+.slot.has-image .slot-remove { display:flex; }
+.slot-remove:hover { background:rgba(200,0,0,0.8); }
+.slot input[type=file] { display:none; }
+
+/* paste zone */
+.paste-zone { border:1px dashed rgba(253,204,2,0.3); border-radius:10px; padding:13px 18px; display:flex; align-items:center; gap:12px; cursor:pointer; transition:all 0.2s; background:var(--yellow-dim); flex-shrink:0; }
+.paste-zone:hover,.paste-zone.active { border-color:var(--yellow); background:rgba(253,204,2,0.15); }
+.paste-icon { font-size:1.3rem; flex-shrink:0; }
+.paste-text { flex:1; }
+.paste-text p { font-size:0.8rem; font-weight:600; color:var(--yellow); margin-bottom:2px; }
+.paste-text span { font-size:0.7rem; color:var(--text-dim); }
+.paste-key { background:rgba(253,204,2,0.2); border:1px solid rgba(253,204,2,0.4); border-radius:5px; padding:3px 9px; font-size:0.7rem; font-weight:700; color:var(--yellow); letter-spacing:0.06em; white-space:nowrap; }
+
+.paste-target-row { display:flex; align-items:center; gap:8px; font-size:0.74rem; color:var(--text-dim); flex-shrink:0; flex-wrap:wrap; }
+.paste-target-row span { flex-shrink:0; }
+.paste-target-btns { display:flex; gap:6px; flex-wrap:wrap; }
+.pt-btn { padding:4px 12px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text-dim); font-size:0.72rem; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif; transition:all 0.15s; }
+.pt-btn:hover { border-color:var(--cyan); color:var(--cyan); }
+.pt-btn.active { background:var(--cyan); border-color:var(--cyan); color:var(--navy); }
+
+.error-msg { background:rgba(255,60,60,0.1); border:1px solid rgba(255,60,60,0.3); color:#ff9090; padding:10px 14px; border-radius:8px; font-size:0.8rem; display:none; flex-shrink:0; }
+
+#generate-btn { margin-top:auto; padding:14px; background:var(--yellow); color:var(--navy); border:none; border-radius:10px; font-size:0.95rem; font-weight:700; font-family:'Inter',sans-serif; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; justify-content:center; gap:8px; flex-shrink:0; }
+#generate-btn:hover:not(:disabled) { background:#ffe04a; transform:translateY(-1px); box-shadow:0 6px 20px rgba(253,204,2,0.3); }
+#generate-btn:disabled { opacity:0.45; cursor:not-allowed; transform:none; }
+.spinner { width:16px; height:16px; border:2.5px solid rgba(0,2,110,0.3); border-top-color:var(--navy); border-radius:50%; animation:spin 0.7s linear infinite; display:none; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* output */
+.empty-state { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:var(--text-faint); text-align:center; padding:40px; }
+.empty-state .e-icon { font-size:2.6rem; opacity:0.25; }
+.empty-state p { font-size:0.84rem; max-width:220px; line-height:1.6; }
+
+.option-tabs { display:none; gap:6px; flex-shrink:0; flex-wrap:wrap; }
+.option-tabs.visible { display:flex; }
+.opt-tab { padding:6px 16px; border-radius:7px; border:1px solid var(--border); background:transparent; color:var(--text-dim); font-size:0.75rem; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif; transition:all 0.15s; }
+.opt-tab:hover { border-color:var(--cyan); color:var(--cyan); }
+.opt-tab.active { background:var(--cyan); border-color:var(--cyan); color:var(--navy); }
+
+.email-card { display:none; flex-direction:column; flex:1; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.email-card.visible { display:flex; }
+.option-label-bar { background:var(--navy-mid); padding:10px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+.option-pill { background:var(--yellow); color:var(--navy); font-size:0.7rem; font-weight:800; padding:3px 10px; border-radius:12px; letter-spacing:0.05em; text-transform:uppercase; }
+.option-route-mini { font-size:0.82rem; color:var(--text-dim); font-weight:500; }
+.email-rows { flex:1; overflow-y:auto; }
+.erow { border-bottom:1px solid var(--border); padding:12px 18px; display:flex; flex-direction:column; gap:4px; }
+.erow:last-child { border-bottom:none; }
+.erow label { font-size:0.65rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--cyan); font-weight:700; }
+.erow .val { font-size:0.84rem; color:var(--white); line-height:1.6; white-space:pre-wrap; }
+.erow textarea { background:transparent; border:none; outline:none; font-family:'Inter',sans-serif; font-size:0.84rem; color:var(--white); line-height:1.6; resize:none; width:100%; min-height:32px; }
+.erow textarea::placeholder { color:var(--text-faint); font-style:italic; }
+.erow textarea:focus { background:rgba(255,255,255,0.03); border-radius:4px; }
+
+.output-actions { display:flex; gap:8px; padding:14px 0 0; flex-wrap:wrap; flex-shrink:0; }
+.act-btn { padding:10px 18px; border-radius:8px; border:1px solid var(--border); background:transparent; color:var(--text-dim); font-size:0.8rem; font-weight:600; font-family:'Inter',sans-serif; cursor:pointer; transition:all 0.15s; display:flex; align-items:center; gap:6px; }
+.act-btn:hover { border-color:var(--cyan); color:var(--cyan); }
+.act-btn.primary { background:var(--yellow); color:var(--navy); border-color:var(--yellow); }
+.act-btn.primary:hover { background:#ffe04a; border-color:#ffe04a; }
+.act-btn.secondary { border-color:rgba(60,199,248,0.4); color:var(--cyan); }
+.act-btn.secondary:hover { background:var(--cyan-dim); }
+
+.full-preview { display:none; background:var(--navy-dark); border:1px solid var(--border-bright); border-radius:8px; padding:18px; font-size:0.82rem; line-height:1.9; color:var(--white); white-space:pre-wrap; max-height:320px; overflow-y:auto; flex-shrink:0; margin-top:4px; }
+.full-preview.visible { display:block; }
+
+.toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--cyan); color:var(--navy); padding:10px 22px; border-radius:8px; font-size:0.82rem; font-weight:700; opacity:0; transition:all 0.3s; pointer-events:none; z-index:999; }
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+::-webkit-scrollbar { width:5px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:rgba(60,199,248,0.3); border-radius:10px; }
+@media (max-width:920px) { main { grid-template-columns:1fr; padding:20px; } header { padding:0 20px; } .hint-bar { padding:8px 20px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-plane">✈</div>
+  <div class="logo-text">Go<span>Zayaan</span></div>
+  <div class="header-sep"></div>
+  <div class="header-sub">Flight Email Generator</div>
+  <div class="ai-badge">✦ AI Powered</div>
+</header>
+
+<div class="hint-bar">
+  💡 <strong>Quick paste:</strong>&nbsp; Take screenshot → Press <span class="key">Ctrl+V</span> (or <span class="key">Cmd+V</span> on Mac) anywhere on this page — no saving needed!
+</div>
+
+<main>
+  <!-- INPUT PANEL -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="stripe"></div>
+      <h2>Flight Screenshots</h2>
+      <div class="count-badge" id="slot-count-badge">0 / 4 added</div>
+    </div>
+    <div class="panel-body">
+      <div class="slots-grid">
+        <div class="slot" id="slot-0">
+          <span class="slot-num">Option 1</span>
+          <span class="slot-icon">🖼️</span>
+          <div class="slot-label"><strong>Click / Drop</strong><br>or Ctrl+V to paste</div>
+          <img class="slot-thumb" id="thumb-0" alt="">
+          <button class="slot-remove" onclick="removeSlot(event,0)">✕</button>
+          <input type="file" id="file-0" accept="image/*" onchange="handleFile(0,this.files[0])">
+        </div>
+        <div class="slot" id="slot-1">
+          <span class="slot-num">Option 2</span>
+          <span class="slot-icon">🖼️</span>
+          <div class="slot-label"><strong>Click / Drop</strong><br>or Ctrl+V to paste</div>
+          <img class="slot-thumb" id="thumb-1" alt="">
+          <button class="slot-remove" onclick="removeSlot(event,1)">✕</button>
+          <input type="file" id="file-1" accept="image/*" onchange="handleFile(1,this.files[0])">
+        </div>
+        <div class="slot" id="slot-2">
+          <span class="slot-num">Option 3</span>
+          <span class="slot-icon">🖼️</span>
+          <div class="slot-label"><strong>Click / Drop</strong><br>or Ctrl+V to paste</div>
+          <img class="slot-thumb" id="thumb-2" alt="">
+          <button class="slot-remove" onclick="removeSlot(event,2)">✕</button>
+          <input type="file" id="file-2" accept="image/*" onchange="handleFile(2,this.files[0])">
+        </div>
+        <div class="slot" id="slot-3">
+          <span class="slot-num">Option 4</span>
+          <span class="slot-icon">🖼️</span>
+          <div class="slot-label"><strong>Click / Drop</strong><br>or Ctrl+V to paste</div>
+          <img class="slot-thumb" id="thumb-3" alt="">
+          <button class="slot-remove" onclick="removeSlot(event,3)">✕</button>
+          <input type="file" id="file-3" accept="image/*" onchange="handleFile(3,this.files[0])">
+        </div>
+      </div>
+
+      <div class="paste-zone" id="paste-zone" onclick="focusPaste()">
+        <div class="paste-icon">📋</div>
+        <div class="paste-text">
+          <p>Paste from Clipboard</p>
+          <span>Click here, then Ctrl+V — or just press Ctrl+V anywhere on the page</span>
+        </div>
+        <div class="paste-key">Ctrl + V</div>
+      </div>
+
+      <div class="paste-target-row">
+        <span>Paste target →</span>
+        <div class="paste-target-btns">
+          <button class="pt-btn active" id="pt-0" onclick="setPasteTarget(0)">Option 1</button>
+          <button class="pt-btn" id="pt-1" onclick="setPasteTarget(1)">Option 2</button>
+          <button class="pt-btn" id="pt-2" onclick="setPasteTarget(2)">Option 3</button>
+          <button class="pt-btn" id="pt-3" onclick="setPasteTarget(3)">Option 4</button>
+        </div>
+      </div>
+
+      <div class="error-msg" id="error-msg"></div>
+
+      <button id="generate-btn" disabled onclick="generateAll()">
+        <div class="spinner" id="spinner"></div>
+        <span id="btn-text">✦ Generate Email Quotation</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- OUTPUT PANEL -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="stripe"></div>
+      <h2>Generated Email</h2>
+    </div>
+    <div class="panel-body">
+      <div class="empty-state" id="empty-state">
+        <div class="e-icon">📧</div>
+        <p>Add flight screenshots and click Generate — your formatted quotation email will appear here.</p>
+      </div>
+
+      <div class="option-tabs" id="option-tabs"></div>
+
+      <div class="email-card" id="email-card">
+        <div class="option-label-bar">
+          <span class="option-pill" id="opt-pill">Option 1</span>
+          <span class="option-route-mini" id="opt-route-mini"></span>
+        </div>
+        <div class="email-rows">
+          <div class="erow"><label>Greeting</label><div class="val" id="out-greeting"></div></div>
+          <div class="erow"><label>Route</label><div class="val" id="out-route"></div></div>
+          <div class="erow"><label>Departure → Arrival</label><div class="val" id="out-time"></div></div>
+          <div class="erow"><label>Airline</label><div class="val" id="out-airline"></div></div>
+          <div class="erow"><label>Pax (Passengers)</label><textarea id="out-pax" rows="1" placeholder="e.g. 2 Adults, 1 Child"></textarea></div>
+          <div class="erow"><label>Total Payable</label><textarea id="out-price" rows="1" placeholder="e.g. BDT 12,500 per person"></textarea></div>
+          <div class="erow"><label>Closing Remarks</label><div class="val" id="out-closing"></div></div>
+        </div>
+      </div>
+
+      <div class="output-actions" id="output-actions" style="display:none">
+        <button class="act-btn primary" onclick="copyFullEmail()">📋 Copy Full Email</button>
+        <button class="act-btn secondary" onclick="togglePreview()">👁 Preview</button>
+      </div>
+
+      <div class="full-preview" id="full-preview"></div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const images = [null,null,null,null];
+const results = [null,null,null,null];
+const paxValues = ['','','',''];
+const priceValues = ['','','',''];
+let pasteTarget = 0;
+let activeOption = 0;
+let showingPreview = false;
+
+// Init slot click & drag
+for (let i=0; i<4; i++) {
+  const slot = document.getElementById('slot-'+i);
+  slot.addEventListener('click', () => {
+    if (!slot.classList.contains('has-image')) document.getElementById('file-'+i).click();
+  });
+  slot.addEventListener('dragover', e => { e.preventDefault(); slot.classList.add('dragover'); });
+  slot.addEventListener('dragleave', () => slot.classList.remove('dragover'));
+  slot.addEventListener('drop', e => { e.preventDefault(); slot.classList.remove('dragover'); if(e.dataTransfer.files[0]) handleFile(i, e.dataTransfer.files[0]); });
+}
+
+function handleFile(i, file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const dataUrl = e.target.result;
+    images[i] = dataUrl.split(',')[1];
+    document.getElementById('thumb-'+i).src = dataUrl;
+    document.getElementById('slot-'+i).classList.add('has-image');
+    updateCountBadge();
+    updateGenerateBtn();
+    hideError();
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeSlot(e, i) {
+  e.stopPropagation();
+  images[i]=null; results[i]=null; paxValues[i]=''; priceValues[i]='';
+  document.getElementById('slot-'+i).classList.remove('has-image');
+  document.getElementById('thumb-'+i).src='';
+  document.getElementById('file-'+i).value='';
+  updateCountBadge(); updateGenerateBtn();
+}
+
+function setPasteTarget(i) {
+  pasteTarget = i;
+  document.querySelectorAll('.pt-btn').forEach((b,j) => b.classList.toggle('active', j===i));
+}
+
+function focusPaste() {
+  const pz = document.getElementById('paste-zone');
+  pz.classList.add('active');
+  setTimeout(() => pz.classList.remove('active'), 800);
+}
+
+// Global paste listener
+document.addEventListener('paste', e => {
+  const items = e.clipboardData?.items;
+  if (!items) return;
+  for (let item of items) {
+    if (item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (!file) continue;
+      // If current target slot already has image, find next empty
+      if (images[pasteTarget]) {
+        const empty = images.findIndex(v => !v);
+        if (empty !== -1) setPasteTarget(empty);
+      }
+      handleFile(pasteTarget, file);
+      showToast('📋 Pasted into Option ' + (pasteTarget+1));
+      break;
+    }
+  }
+});
+
+function updateCountBadge() {
+  document.getElementById('slot-count-badge').textContent = images.filter(Boolean).length + ' / 4 added';
+}
+function updateGenerateBtn() {
+  document.getElementById('generate-btn').disabled = !images.some(Boolean);
+}
+
+async function generateAll() {
+  const toProcess = images.map((img,i) => img?i:-1).filter(i=>i>=0);
+  if (!toProcess.length) return;
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('btn-text');
+  const btn = document.getElementById('generate-btn');
+  spinner.style.display='block';
+  btnText.textContent='Analyzing ' + toProcess.length + ' screenshot' + (toProcess.length>1?'s':'') + '...';
+  btn.disabled=true; hideError();
+
+  const prompt = `Analyze this flight itinerary screenshot. Return ONLY a valid JSON object — no markdown, no backticks, no explanation:
+{"airline":"","flight_number":"","origin":"","destination":"","departure_time":"HH:MM","arrival_time":"HH:MM","duration":"","stops":"","date":""}`;
+
+  try {
+    await Promise.all(toProcess.map(async i => {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          model:"claude-sonnet-4-20250514",
+          max_tokens:1000,
+          messages:[{role:"user",content:[
+            {type:"image",source:{type:"base64",media_type:"image/png",data:images[i]}},
+            {type:"text",text:prompt}
+          ]}]
+        })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message);
+      const raw = data.content.map(b=>b.text||'').join('');
+      results[i] = JSON.parse(raw.replace(/```json|```/g,'').trim());
+    }));
+    renderOutput(toProcess);
+  } catch(err) {
+    showError('Failed to analyze screenshot. Please try again.');
+    console.error(err);
+  } finally {
+    spinner.style.display='none';
+    btnText.textContent='✦ Generate Email Quotation';
+    btn.disabled=false;
+  }
+}
+
+function renderOutput(indices) {
+  document.getElementById('empty-state').style.display='none';
+  document.getElementById('output-actions').style.display='flex';
+
+  const tabs = document.getElementById('option-tabs');
+  tabs.innerHTML='';
+  if (indices.length > 1) {
+    tabs.classList.add('visible');
+    indices.forEach(i => {
+      const btn = document.createElement('button');
+      btn.className = 'opt-tab' + (i===indices[0]?' active':'');
+      btn.textContent = 'Option '+(i+1);
+      btn.dataset.idx = i;
+      btn.onclick = () => switchOption(i, indices);
+      tabs.appendChild(btn);
+    });
+  } else {
+    tabs.classList.remove('visible');
+  }
+
+  activeOption = indices[0];
+  displayOption(activeOption);
+  document.getElementById('email-card').classList.add('visible');
+  showingPreview=false;
+  document.getElementById('full-preview').classList.remove('visible');
+}
+
+function switchOption(i, indices) {
+  paxValues[activeOption] = document.getElementById('out-pax').value;
+  priceValues[activeOption] = document.getElementById('out-price').value;
+  activeOption = i;
+  displayOption(i);
+  document.querySelectorAll('.opt-tab').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.idx)===i);
+  });
+  showingPreview=false;
+  document.getElementById('full-preview').classList.remove('visible');
+}
+
+function displayOption(i) {
+  const d = results[i]; if (!d) return;
+  const route = (d.origin||'N/A')+' → '+(d.destination||'N/A');
+  const time = (d.departure_time||'N/A')+'  →  '+(d.arrival_time||'N/A')+'   |   '+(d.duration||'N/A')+'  ('+( d.stops||'N/A')+')';
+  const airline = (d.airline||'N/A')+(d.flight_number?' · '+d.flight_number:'')+(d.date?' · '+d.date:'');
+  document.getElementById('opt-pill').textContent='Option '+(i+1);
+  document.getElementById('opt-route-mini').textContent=route;
+  document.getElementById('out-greeting').textContent='Dear Concern,\n\nGreetings from GoZayaan.\nKindly find the quotation below.';
+  document.getElementById('out-route').textContent=route;
+  document.getElementById('out-time').textContent=time;
+  document.getElementById('out-airline').textContent=airline;
+  document.getElementById('out-pax').value=paxValues[i]||'';
+  document.getElementById('out-price').value=priceValues[i]||'';
+  document.getElementById('out-closing').textContent='Please let me know the option and share the\npassport details to proceed further.';
+}
+
+function buildFullEmail() {
+  paxValues[activeOption]=document.getElementById('out-pax').value;
+  priceValues[activeOption]=document.getElementById('out-price').value;
+  const filled = results.map((r,i)=>r?i:-1).filter(i=>i>=0);
+  let email='Dear Concern,\n\nGreetings from GoZayaan.\nKindly find the quotation below.\n\n';
+  filled.forEach(i => {
+    const d=results[i];
+    if (filled.length>1) email+='━━━━━━━━━━━━━━━━━\nOPTION '+(i+1)+'\n━━━━━━━━━━━━━━━━━\n';
+    email+='Route         : '+(d.origin||'N/A')+' → '+(d.destination||'N/A')+'\n';
+    email+='Time          : '+(d.departure_time||'N/A')+' → '+(d.arrival_time||'N/A')+' | '+(d.duration||'N/A')+' ('+(d.stops||'N/A')+')\n';
+    email+='Airline       : '+(d.airline||'N/A')+(d.flight_number?' · '+d.flight_number:'')+(d.date?' · '+d.date:'')+'\n';
+    email+='Pax           : '+(paxValues[i]||'___')+'\n';
+    email+='Total Payable : '+(priceValues[i]||'___')+'\n\n';
+  });
+  email+='Please let me know the option and share the passport details to proceed further.';
+  return email;
+}
+
+function copyFullEmail() {
+  const text = buildFullEmail();
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => showToast('✓ Email copied to clipboard!')).catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try {
+    document.execCommand('copy');
+    showToast('✓ Email copied to clipboard!');
+  } catch(e) {
+    showToast('⚠ Copy failed — please use Preview and copy manually.');
+  }
+  document.body.removeChild(ta);
+}
+
+function togglePreview() {
+  const prev=document.getElementById('full-preview');
+  showingPreview=!showingPreview;
+  if (showingPreview) { prev.textContent=buildFullEmail(); prev.classList.add('visible'); }
+  else prev.classList.remove('visible');
+}
+
+function showError(msg) { const e=document.getElementById('error-msg'); e.textContent=msg; e.style.display='block'; }
+function hideError() { document.getElementById('error-msg').style.display='none'; }
+function showToast(msg) {
+  const t=document.getElementById('toast'); t.textContent=msg;
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500);
+}
+</script>
+</body>
+</html>
