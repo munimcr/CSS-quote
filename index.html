@@ -238,9 +238,16 @@ main { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:28px; max-width:
         </div>
         <div class="email-rows">
           <div class="erow"><label>Greeting</label><div class="val" id="out-greeting"></div></div>
-          <div class="erow"><label>Route</label><div class="val" id="out-route"></div></div>
-          <div class="erow"><label>Departure → Arrival</label><div class="val" id="out-time"></div></div>
+          <div class="erow" id="row-trip-type" style="display:none"><label>Trip Type</label><div class="val" id="out-trip-type"></div></div>
+          <div class="erow"><label id="lbl-route">Route</label><div class="val" id="out-route"></div></div>
+          <div class="erow"><label id="lbl-time">Departure → Arrival</label><div class="val" id="out-time"></div></div>
           <div class="erow"><label>Airline</label><div class="val" id="out-airline"></div></div>
+          <div class="erow" id="row-return" style="display:none">
+            <label>Return Flight</label>
+            <div class="val" id="out-return-route"></div>
+            <div class="val" id="out-return-time" style="font-size:0.78rem;color:var(--text-dim);margin-top:2px;"></div>
+            <div class="val" id="out-return-airline" style="font-size:0.78rem;color:var(--text-dim);"></div>
+          </div>
           <div class="erow"><label>Pax (Passengers)</label><textarea id="out-pax" rows="1" placeholder="e.g. 2 Adults, 1 Child"></textarea></div>
           <div class="erow"><label>Total Payable</label><textarea id="out-price" rows="1" placeholder="e.g. BDT 12,500 per person"></textarea></div>
           <div class="erow"><label>Closing Remarks</label><div class="val" id="out-closing"></div></div>
@@ -351,8 +358,17 @@ async function generateAll() {
   btnText.textContent='Analyzing ' + toProcess.length + ' screenshot' + (toProcess.length>1?'s':'') + '...';
   btn.disabled=true; hideError();
 
-  const prompt = `Analyze this flight itinerary screenshot. Return ONLY a valid JSON object — no markdown, no backticks, no explanation:
-{"airline":"","flight_number":"","origin":"","destination":"","departure_time":"HH:MM","arrival_time":"HH:MM","duration":"","stops":"","date":""}`;
+  const prompt = `Analyze this flight itinerary screenshot carefully.
+
+Determine if it is a ONE-WAY flight or a ROUND-TRIP flight (contains both a Departure Flight and a Return Flight section).
+
+Return ONLY a valid JSON object — no markdown, no backticks, no explanation — using this exact structure:
+
+For ONE-WAY: {"trip_type":"one_way","airline":"","flight_number":"","origin":"","destination":"","departure_time":"HH:MM","arrival_time":"HH:MM","duration":"","stops":"","date":""}
+
+For ROUND-TRIP: {"trip_type":"round_trip","outbound":{"airline":"","flight_number":"","origin":"","destination":"","departure_time":"HH:MM","arrival_time":"HH:MM","duration":"","stops":"","date":""},"return":{"airline":"","flight_number":"","origin":"","destination":"","departure_time":"HH:MM","arrival_time":"HH:MM","duration":"","stops":"","date":""}}
+
+Use "Non Stop" for stops if no layovers. Fill all fields from the screenshot. Return ONLY the JSON.`;
 
   try {
     await Promise.all(toProcess.map(async i => {
@@ -423,17 +439,48 @@ function switchOption(i, indices) {
   document.getElementById('full-preview').classList.remove('visible');
 }
 
+function flightLine(d) {
+  return (d.departure_time||'N/A')+'  →  '+(d.arrival_time||'N/A')+'   |   '+(d.duration||'N/A')+'  ('+(d.stops||'N/A')+')';
+}
+function airlineLine(d) {
+  return (d.airline||'N/A')+(d.flight_number?' · '+d.flight_number:'')+(d.date?' · '+d.date:'');
+}
+function routeLine(d) {
+  return (d.origin||'N/A')+' → '+(d.destination||'N/A');
+}
+
 function displayOption(i) {
   const d = results[i]; if (!d) return;
-  const route = (d.origin||'N/A')+' → '+(d.destination||'N/A');
-  const time = (d.departure_time||'N/A')+'  →  '+(d.arrival_time||'N/A')+'   |   '+(d.duration||'N/A')+'  ('+( d.stops||'N/A')+')';
-  const airline = (d.airline||'N/A')+(d.flight_number?' · '+d.flight_number:'')+(d.date?' · '+d.date:'');
+  const isRound = d.trip_type === 'round_trip';
+  const ob = isRound ? d.outbound : d;
+  const ret = isRound ? d.return : null;
+
   document.getElementById('opt-pill').textContent='Option '+(i+1);
-  document.getElementById('opt-route-mini').textContent=route;
+  document.getElementById('opt-route-mini').textContent = isRound
+    ? routeLine(ob)+' (Round Trip)'
+    : routeLine(ob);
+
   document.getElementById('out-greeting').textContent='Dear Concern,\n\nGreetings from GoZayaan.\nKindly find the quotation below.';
-  document.getElementById('out-route').textContent=route;
-  document.getElementById('out-time').textContent=time;
-  document.getElementById('out-airline').textContent=airline;
+
+  // Trip type badge
+  document.getElementById('row-trip-type').style.display = isRound ? '' : 'none';
+  if (isRound) document.getElementById('out-trip-type').textContent = '✈ Round Trip';
+
+  // Outbound
+  document.getElementById('lbl-route').textContent = isRound ? 'Outbound Flight' : 'Route';
+  document.getElementById('lbl-time').textContent = isRound ? 'Outbound Time' : 'Departure → Arrival';
+  document.getElementById('out-route').textContent = routeLine(ob);
+  document.getElementById('out-time').textContent = flightLine(ob);
+  document.getElementById('out-airline').textContent = airlineLine(ob);
+
+  // Return flight row
+  document.getElementById('row-return').style.display = isRound ? '' : 'none';
+  if (isRound && ret) {
+    document.getElementById('out-return-route').textContent = routeLine(ret);
+    document.getElementById('out-return-time').textContent = flightLine(ret);
+    document.getElementById('out-return-airline').textContent = airlineLine(ret);
+  }
+
   document.getElementById('out-pax').value=paxValues[i]||'';
   document.getElementById('out-price').value=priceValues[i]||'';
   document.getElementById('out-closing').textContent='Please let me know the option and share the\npassport details to proceed further.';
@@ -446,10 +493,19 @@ function buildFullEmail() {
   let email='Dear Concern,\n\nGreetings from GoZayaan.\nKindly find the quotation below.\n\n';
   filled.forEach(i => {
     const d=results[i];
-    if (filled.length>1) email+='━━━━━━━━━━━━━━━━━\nOPTION '+(i+1)+'\n━━━━━━━━━━━━━━━━━\n';
-    email+='Route         : '+(d.origin||'N/A')+' → '+(d.destination||'N/A')+'\n';
-    email+='Time          : '+(d.departure_time||'N/A')+' → '+(d.arrival_time||'N/A')+' | '+(d.duration||'N/A')+' ('+(d.stops||'N/A')+')\n';
-    email+='Airline       : '+(d.airline||'N/A')+(d.flight_number?' · '+d.flight_number:'')+(d.date?' · '+d.date:'')+'\n';
+    const isRound = d.trip_type === 'round_trip';
+    const ob = isRound ? d.outbound : d;
+    const ret = isRound ? d.return : null;
+    if (filled.length>1) email+='━━━━━━━━━━━━━━━━━\nOPTION '+(i+1)+' ('+(isRound?'Round Trip':'One Way')+')\n━━━━━━━━━━━━━━━━━\n';
+    else if (isRound) email+='Trip Type     : Round Trip\n';
+    email+=(isRound?'Outbound      : ':'Route         : ')+(ob.origin||'N/A')+' → '+(ob.destination||'N/A')+'\n';
+    email+=(isRound?'Outbound Time : ':'Time          : ')+(ob.departure_time||'N/A')+' → '+(ob.arrival_time||'N/A')+' | '+(ob.duration||'N/A')+' ('+(ob.stops||'N/A')+')\n';
+    email+='Airline       : '+(ob.airline||'N/A')+(ob.flight_number?' · '+ob.flight_number:'')+(ob.date?' · '+ob.date:'')+'\n';
+    if (isRound && ret) {
+      email+='Return        : '+(ret.origin||'N/A')+' → '+(ret.destination||'N/A')+'\n';
+      email+='Return Time   : '+(ret.departure_time||'N/A')+' → '+(ret.arrival_time||'N/A')+' | '+(ret.duration||'N/A')+' ('+(ret.stops||'N/A')+')\n';
+      email+='Return Airline: '+(ret.airline||'N/A')+(ret.flight_number?' · '+ret.flight_number:'')+(ret.date?' · '+ret.date:'')+'\n';
+    }
     email+='Pax           : '+(paxValues[i]||'___')+'\n';
     email+='Total Payable : '+(priceValues[i]||'___')+'\n\n';
   });
